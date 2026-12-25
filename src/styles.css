@@ -94,8 +94,9 @@ button { cursor: pointer; }
 .block-tools { position: absolute; right: 0; top: -18px; display: none; gap: 2px; z-index: 6; }
 .block-wrap.selected .block-tools { display: flex; }
 .block-tools button { border: 1px solid var(--line); background: #fff; color: var(--text); font-size: 10px; padding: 1px 5px; border-radius: 3px; }
-.block-drag { position: absolute; left: -18px; top: 2px; width: 14px; height: 20px; display: none; align-items: center; justify-content: center; color: var(--muted); cursor: grab; font-size: 11px; user-select: none; }
-.block-wrap.selected .block-drag { display: flex; }
+.block-drag { position: absolute; left: -20px; top: 0; width: 16px; height: 22px; display: none; align-items: center; justify-content: center; color: var(--muted); cursor: grab; font-size: 11px; user-select: none; border-radius: 3px; }
+.block-wrap.selected .block-drag, .block-wrap.design:hover .block-drag { display: flex; }
+.block-drag:hover { background: var(--accent); color: #fff; }
 .drop-indicator { position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); z-index: 20; pointer-events: none; }
 .drop-indicator.before { top: -2px; }
 .drop-indicator.after { bottom: -2px; }
@@ -113,9 +114,14 @@ button { cursor: pointer; }
 .grow-input { min-height: calc(var(--mm) * 18); width: 100%; padding: 1mm 0; }
 .grow-input:focus { background: rgba(37, 99, 235, 0.04); }
 .field-line { display: flex; flex-wrap: wrap; align-items: baseline; }
-.field-line-item { display: inline-flex; align-items: baseline; gap: 1mm; }
+.field-line-item { display: inline-flex; align-items: baseline; gap: 1mm; position: relative; }
 .field-line-item [contenteditable]:focus { outline: none; background: rgba(37, 99, 235, 0.05); }
 .field-line-item [contenteditable]:empty::before { content: "文字"; color: #94a3b8; }
+.field-line-item.drop-before { box-shadow: -2px 0 0 var(--accent); }
+.field-line-item.drop-after { box-shadow: 2px 0 0 var(--accent); }
+.item-drag { position: absolute; left: -13px; top: 0; display: none; align-items: center; justify-content: center; width: 12px; height: 18px; color: var(--muted); cursor: grab; font-size: 10px; user-select: none; font-family: "Microsoft YaHei", sans-serif; }
+.field-line-item:hover .item-drag { display: flex; }
+.item-drag:hover { color: var(--accent); }
 .choice-group { display: inline-flex; gap: 3mm; align-items: baseline; }
 .choice-opt { display: inline-flex; align-items: center; gap: 1mm; cursor: pointer; }
 .choice-box { display: inline-block; width: 3mm; height: 3mm; border: 1px solid #000; vertical-align: middle; }

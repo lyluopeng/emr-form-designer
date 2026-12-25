@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Block, BlockStyle, EditorMode, FieldValues, LineItem, ParagraphBlock,
   SectionBlock, TableBlock, TableCell, TextareaBlock, FieldLineBlock,
@@ -36,6 +36,7 @@ export interface BlockViewProps {
   onDragLeaveBlock: (e: React.DragEvent) => void;
   onDropOnBlock: (e: React.DragEvent, id: string, parentId: string | null) => void;
   onSetValue: (key: string, value: string | string[]) => void;
+  onReorderItem: (blockId: string, dragItemId: string, targetItemId: string, position: 'before' | 'after') => void;
 }
 
 const LABEL: Record<Block['type'], string> = {
@@ -122,6 +123,7 @@ const alignToFlex = (align: BlockStyle['align']): React.CSSProperties['justifyCo
 export const BlockView: React.FC<BlockViewProps> = (props) => {
   const { block, mode, selectedId, parentId, values, dropInfo, measureOnly, tableRange, errorKeys } = props;
   const actions = useEditorActions();
+  const [itemDrop, setItemDrop] = useState<{ itemId: string; position: 'before' | 'after' } | null>(null);
   const design = mode === 'design';
   const selected = design && selectedId === block.id;
   const s = block.style ?? defaultStyle();
@@ -187,9 +189,61 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     );
   }
 
+  function itemDropProps(b: FieldLineBlock, item: LineItem) {
+    if (!design || measureOnly) return {};
+    const drop = itemDrop?.itemId === item.id
+      ? (itemDrop.position === 'before' ? ' drop-before' : ' drop-after') : '';
+    return {
+      className: `field-line-item${drop}`,
+      onDragOver: (e: React.DragEvent) => {
+        if (!e.dataTransfer.types.includes('application/x-emr-item')) return;
+        e.preventDefault(); e.stopPropagation();
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        setItemDrop({ itemId: item.id, position: e.clientX < rect.left + rect.width / 2 ? 'before' : 'after' });
+      },
+      onDrop: (e: React.DragEvent) => {
+        if (!e.dataTransfer.types.includes('application/x-emr-item')) return;
+        e.preventDefault(); e.stopPropagation();
+        setItemDrop(null);
+        const raw = e.dataTransfer.getData('application/x-emr-item');
+        if (!raw) return;
+        try {
+          const payload = JSON.parse(raw) as { blockId: string; itemId: string };
+          if (payload.blockId !== b.id || payload.itemId === item.id) return;
+          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          props.onReorderItem(b.id, payload.itemId, item.id,
+            e.clientX < rect.left + rect.width / 2 ? 'before' : 'after');
+        } catch { /* ignore malformed drag payload */ }
+      },
+    };
+  }
+
+  function renderItemHandle(b: FieldLineBlock, item: LineItem) {
+    if (!design || measureOnly) return null;
+    return (
+      <span
+        className="item-drag"
+        draggable
+        title="按住拖动调整项顺序"
+        onDragStart={(e) => {
+          e.stopPropagation();
+          e.dataTransfer.setData('application/x-emr-item', JSON.stringify({ blockId: b.id, itemId: item.id }));
+          e.dataTransfer.effectAllowed = 'move';
+        }}
+        onDragEnd={() => setItemDrop(null)}
+      >⋮⋮</span>
+    );
+  }
+
   function renderFieldLine(b: FieldLineBlock) {
     return (
-      <div className="field-line" style={{ gap: `${b.gapMm}mm`, justifyContent: alignToFlex(s.align) }}>
+      <div
+        className="field-line"
+        style={{ gap: `${b.gapMm}mm`, justifyContent: alignToFlex(s.align) }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setItemDrop(null);
+        }}
+      >
         {b.items.map((item) => renderLineItem(b, item))}
       </div>
     );
@@ -200,7 +254,8 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     if (item.type === 'text') {
       if (design && !measureOnly) {
         return (
-          <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
+          <span key={item.id} data-line-item-id={item.id} {...itemDropProps(b, item)}>
+            {renderItemHandle(b, item)}
             <EditableValue
               value={item.textHtml ?? item.text}
               html
@@ -223,7 +278,8 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
       const invalid = !!errorKeys?.has(key);
       if (design) {
         return (
-          <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
+          <span key={item.id} data-line-item-id={item.id} {...itemDropProps(b, item)}>
+            {renderItemHandle(b, item)}
             {label}
             <span className="design-field" style={{ minWidth: w }}>
               {item.placeholder || '填写内容'}
@@ -266,7 +322,8 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     const invalid = !!errorKeys?.has(key);
     if (design) {
       return (
-        <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
+        <span key={item.id} data-line-item-id={item.id} {...itemDropProps(b, item)}>
+          {renderItemHandle(b, item)}
           {label}
           <span className="choice-group">
             {item.options.map((o) => <span key={o} className="choice-opt"><span className="choice-box" />{o}</span>)}
@@ -462,6 +519,7 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
   return (
     <div
       className={`block-wrap design ${selected ? 'selected' : ''}`}
+      data-block-id={block.id}
       data-block-label={LABEL[block.type]}
       style={blockCss(s, block.type === 'paragraph')}
       onClick={(e) => { e.stopPropagation(); props.onSelect(block.id); }}
@@ -471,9 +529,13 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     >
       {showBefore && <div className="drop-indicator before" />}
       {showAfter && <div className="drop-indicator after" />}
-      <div className="block-drag" draggable title="拖动调整块顺序"
+      <div className="block-drag" draggable title="按住拖动调整块顺序"
         onDragStart={(e) => {
           e.stopPropagation();
+          const box = (e.currentTarget as HTMLElement).closest('.block-wrap') as HTMLElement | null;
+          if (box) {
+            try { e.dataTransfer.setDragImage(box, 12, 12); } catch { /* ignore */ }
+          }
           e.dataTransfer.setData('application/x-emr-move', block.id);
           e.dataTransfer.effectAllowed = 'move';
         }}>⋮⋮</div>

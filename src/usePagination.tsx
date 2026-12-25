@@ -22,6 +22,7 @@ export function usePagination(
           measureOnly: true, errorKeys,
           onSelect: noop, onRemove: noop, onInsertAfter: noop, onMoveSibling: noop,
           onDragOverBlock: noop, onDragLeaveBlock: noop, onDropOnBlock: noop, onSetValue: noop,
+          onReorderItem: noop,
         };
         return <BlockView key={b.id} {...props} />;
       })}

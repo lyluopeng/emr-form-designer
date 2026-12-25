@@ -45,7 +45,8 @@ export const PageRenderer: React.FC<SharedProps & { items: PageItem[] }> = ({ it
         />
       ) : <div className="section-title">{f.title}</div>;
       stack[stack.length - 1].children.push(
-        <div className="section-box" key={`${frame.blockId}:box:${item.id}`}>
+        <div className="section-box" key={`${frame.blockId}:box:${item.id}`}
+          data-block-id={frame.first ? frame.blockId : undefined}>
           {titleNode}
           {f.children}
         </div>,
@@ -59,7 +60,7 @@ export const PageRenderer: React.FC<SharedProps & { items: PageItem[] }> = ({ it
       : undefined;
     top.children.push(
       <BlockView key={item.id} {...rest} block={block} tableRange={range}
-        parentId={stack.length > 1 ? stack[stack.length - 2].blockId || null : null} />,
+        parentId={stack.length > 1 ? stack[stack.length - 1].blockId || null : null} />,
     );
   }
   return <>{roots}</>;
