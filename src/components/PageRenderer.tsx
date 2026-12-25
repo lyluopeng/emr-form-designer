@@ -1,7 +1,7 @@
 import React from 'react';
 import { Block, SectionBlock } from '../model';
 import { PageItem } from '../pagination';
-import { BlockView, BlockViewProps, TableRange } from './BlockView';
+import { BlockView, BlockViewProps, EditableValue, TableRange } from './BlockView';
 import { useEditorActions } from '../editorContext';
 
 type SharedProps = Omit<BlockViewProps, 'block' | 'tableRange' | 'parentId'> & {
@@ -35,17 +35,16 @@ export const PageRenderer: React.FC<SharedProps & { items: PageItem[] }> = ({ it
       const frame = stack.pop()!;
       const f = frame as { children: React.ReactNode[]; title?: string; editableTitle?: boolean };
       const titleNode = f.editableTitle && bExists(blocksById, frame.blockId) ? (
-        <div
+        <EditableValue
           className="section-title"
-          contentEditable
-          suppressContentEditableWarning
+          value={f.title ?? ''}
           onFocus={actions.beginEdit}
           onBlur={actions.endEdit}
-          onInput={(e) => actions.liveUpdateBlock(frame.blockId, (x) =>
-            x.type === 'section' ? { ...x, title: e.currentTarget.textContent ?? '' } : x)}
-        >{f.title}</div>
+          onChange={(v) => actions.liveUpdateBlock(frame.blockId, (x) =>
+            x.type === 'section' ? { ...x, title: v } : x)}
+        />
       ) : <div className="section-title">{f.title}</div>;
-      top.children.push(
+      stack[stack.length - 1].children.push(
         <div className="section-box" key={`${frame.blockId}:box:${item.id}`}>
           {titleNode}
           {f.children}

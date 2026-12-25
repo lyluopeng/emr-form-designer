@@ -47,7 +47,7 @@ const LABEL: Record<Block['type'], string> = {
   pageBreak: '分页符',
 };
 
-const EditableValue: React.FC<{
+export const EditableValue: React.FC<{
   value: string;
   onChange?: (v: string) => void;
   className?: string;
@@ -56,17 +56,31 @@ const EditableValue: React.FC<{
   as?: 'span' | 'div';
   editable?: boolean;
   invalid?: boolean;
-}> = ({ value, onChange, className, placeholder, style, as = 'span', editable = true, invalid }) => {
+  html?: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}> = ({
+  value, onChange, className, placeholder, style, as = 'span',
+  editable = true, invalid, html = false, onFocus, onBlur,
+}) => {
   const ref = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!editable) return;
     const el = ref.current;
-    if (!el) return;
-    if (document.activeElement !== el && el.textContent !== value) el.textContent = value;
-  }, [value, editable]);
+    if (!el || document.activeElement === el) return;
+    if (html) {
+      if (el.innerHTML !== value) el.innerHTML = value;
+    } else if (el.textContent !== value) {
+      el.textContent = value;
+    }
+  }, [value, editable, html]);
   const Tag = as as 'span';
   const cls = `${className ?? ''} ${invalid ? 'input-invalid' : ''}`.trim();
-  if (!editable) return <Tag className={cls} style={style}>{value}</Tag>;
+  if (!editable) {
+    return html
+      ? <Tag className={cls} style={style} dangerouslySetInnerHTML={{ __html: value }} />
+      : <Tag className={cls} style={style}>{value}</Tag>;
+  }
   return (
     <Tag
       ref={ref as React.RefObject<HTMLSpanElement>}
@@ -75,7 +89,13 @@ const EditableValue: React.FC<{
       className={cls}
       data-placeholder={placeholder}
       style={style}
-      onInput={(e) => onChange?.(e.currentTarget.textContent ?? '')}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onInput={(e) => {
+        // Read synchronously: React clears e.currentTarget before deferred updaters run.
+        const el = e.currentTarget;
+        onChange?.(html ? el.innerHTML : el.textContent ?? '');
+      }}
     />
   );
 };
@@ -122,15 +142,15 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
   }
 
   function renderParagraph(b: ParagraphBlock) {
-    if (!design || measureOnly) return <div dangerouslySetInnerHTML={{ __html: b.html }} />;
     return (
-      <div
-        className="rt-content" contentEditable suppressContentEditableWarning
-        dangerouslySetInnerHTML={{ __html: b.html }}
+      <EditableValue
+        as="div" value={b.html} html
+        editable={design && !measureOnly}
+        className="rt-content"
         onFocus={actions.beginEdit}
         onBlur={actions.endEdit}
-        onInput={(e) => actions.liveUpdateBlock(b.id, (x) =>
-          x.type === 'paragraph' ? { ...x, html: e.currentTarget.innerHTML } : x)}
+        onChange={(v) => actions.liveUpdateBlock(b.id, (x) =>
+          x.type === 'paragraph' ? { ...x, html: v } : x)}
       />
     );
   }
@@ -248,13 +268,13 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
       return (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1mm' }}>
           {measureOnly ? labelNode : (
-            <span
-              contentEditable suppressContentEditableWarning
+            <EditableValue
+              value={b.label}
               onFocus={actions.beginEdit} onBlur={actions.endEdit}
-              onInput={(e) => actions.liveUpdateBlock(b.id, (x) =>
-                x.type === 'textarea' ? { ...x, label: e.currentTarget.textContent ?? '' } : x)}
+              onChange={(v) => actions.liveUpdateBlock(b.id, (x) =>
+                x.type === 'textarea' ? { ...x, label: v } : x)}
               style={{ outline: 'none', whiteSpace: 'nowrap' }}
-            >{b.label}</span>
+            />
           )}
           <div
             className="grow-input"
@@ -304,23 +324,22 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
       const key = cell.binding || `${b.id}:${rowIdx}:${colIdx}:${cell.id}`;
       if (design) {
         return (
-          <div
-            className="cell-edit"
-            contentEditable={!measureOnly}
-            suppressContentEditableWarning
-            style={style}
+          <EditableValue
+            as="div" value={cell.text}
+            editable={!measureOnly}
+            className="cell-edit" style={style}
             onFocus={actions.beginEdit} onBlur={actions.endEdit}
-            onInput={(e) => actions.liveUpdateBlock(b.id, (x) => {
+            onChange={(v) => actions.liveUpdateBlock(b.id, (x) => {
               if (x.type !== 'table') return x;
               return {
                 ...x,
                 rows: x.rows.map((r) => ({
                   ...r,
-                  cells: r.cells.map((c) => c.id === cell.id ? { ...c, text: e.currentTarget.textContent ?? '' } : c),
+                  cells: r.cells.map((c) => c.id === cell.id ? { ...c, text: v } : c),
                 })),
               };
             })}
-          >{cell.text}</div>
+          />
         );
       }
       const val = cell.binding
@@ -361,13 +380,13 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     return (
       <div className="section-box" data-measure-section="true">
         {design && !measureOnly ? (
-          <div
-            className="section-title" data-measure-title="true"
-            contentEditable suppressContentEditableWarning
+          <EditableValue
+            className="section-title"
+            value={b.title}
             onFocus={actions.beginEdit} onBlur={actions.endEdit}
-            onInput={(e) => actions.liveUpdateBlock(b.id, (x) =>
-              x.type === 'section' ? { ...x, title: e.currentTarget.textContent ?? '' } : x)}
-          >{b.title}</div>
+            onChange={(v) => actions.liveUpdateBlock(b.id, (x) =>
+              x.type === 'section' ? { ...x, title: v } : x)}
+          />
         ) : <div className="section-title" data-measure-title="true">{b.title}</div>}
         {b.blocks.map((child) => (
           <BlockView key={child.id} {...props} block={child} parentId={b.id} tableRange={undefined} />
