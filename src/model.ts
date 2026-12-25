@@ -33,10 +33,12 @@ export interface BlockStyle {
 export interface LineItemBase {
   id: string;
   label?: string;
+  labelHtml?: string;
 }
 export interface LineTextItem extends LineItemBase {
   type: 'text';
   text: string;
+  textHtml?: string;
 }
 export interface LineFieldItem extends LineItemBase {
   type: 'field';

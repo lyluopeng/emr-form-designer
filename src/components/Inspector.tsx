@@ -168,7 +168,7 @@ export const Inspector: React.FC = () => {
               </div>
             )}
 
-            {(block.type === 'paragraph' || block.type === 'table' || block.type === 'section') && (
+            {block.type !== 'pageBreak' && (
               <>
                 <h4 className="panel-head" style={{ marginTop: 14 }}>选中文字局部格式</h4>
                 <p className="inspector-empty" style={{ marginTop: -4, marginBottom: 8 }}>
@@ -179,10 +179,13 @@ export const Inspector: React.FC = () => {
                   {inlineBtn('italic', undefined, '斜体', 'ii')}
                   {inlineBtn('underline', undefined, '下划线', 'iu')}
                   {inlineBtn('foreColor', '#c62828', '红字', 'ir')}
-                  {inlineBtn('fontName', '黑体', '黑体', 'if1')}
-                  {inlineBtn('fontName', '宋体', '宋体', 'if2')}
-                  {inlineBtn('fontSize', '16pt', '16pt', 'is1')}
-                  {inlineBtn('fontSize', '10.5pt', '10.5pt', 'is2')}
+                </div>
+                <div className="btn-row" style={{ marginTop: 6 }}>
+                  {FONT_FAMILIES.map((f) => inlineBtn('fontName', f, f, `if_${f}`))}
+                </div>
+                <div className="btn-row" style={{ marginTop: 6 }}>
+                  {['10.5pt', '12pt', '16pt', '18pt', '24pt'].map((sz) =>
+                    inlineBtn('fontSize', sz, sz, `is_${sz}`))}
                 </div>
               </>
             )}

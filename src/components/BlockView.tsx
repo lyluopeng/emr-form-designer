@@ -155,17 +155,67 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     );
   }
 
+  function patchLineItem(b: FieldLineBlock, itemId: string, patch: Partial<LineItem>) {
+    actions.liveUpdateBlock(b.id, (x) => x.type === 'fieldLine'
+      ? { ...x, items: x.items.map((it) => it.id === itemId ? { ...it, ...patch } as LineItem : it) }
+      : x);
+  }
+
+  function renderLabel(b: FieldLineBlock, item: LineItem) {
+    const req = item.type !== 'text' && item.required ? <em className="req">*</em> : null;
+    if (!item.label && !item.labelHtml) return req;
+    if (design && !measureOnly) {
+      return (
+        <>
+          <EditableValue
+            value={item.labelHtml ?? item.label ?? ''}
+            html
+            onFocus={actions.beginEdit} onBlur={actions.endEdit}
+            onChange={(v) => patchLineItem(b, item.id, { labelHtml: v })}
+          />
+          {req}
+        </>
+      );
+    }
+    return (
+      <span>
+        {item.labelHtml
+          ? <span dangerouslySetInnerHTML={{ __html: item.labelHtml }} />
+          : item.label}
+        {req}
+      </span>
+    );
+  }
+
   function renderFieldLine(b: FieldLineBlock) {
     return (
       <div className="field-line" style={{ gap: `${b.gapMm}mm`, justifyContent: alignToFlex(s.align) }}>
-        {b.items.map((item) => renderLineItem(item))}
+        {b.items.map((item) => renderLineItem(b, item))}
       </div>
     );
   }
 
-  function renderLineItem(item: LineItem) {
-    const label = item.label ? <span>{item.label}{item.type !== 'text' && item.required ? <em className="req">*</em> : null}</span> : null;
-    if (item.type === 'text') return <span key={item.id}>{item.text}</span>;
+  function renderLineItem(b: FieldLineBlock, item: LineItem) {
+    const label = renderLabel(b, item);
+    if (item.type === 'text') {
+      if (design && !measureOnly) {
+        return (
+          <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
+            <EditableValue
+              value={item.textHtml ?? item.text}
+              html
+              onFocus={actions.beginEdit} onBlur={actions.endEdit}
+              onChange={(v) => patchLineItem(b, item.id, { textHtml: v })}
+            />
+          </span>
+        );
+      }
+      return (
+        <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
+          {item.textHtml ? <span dangerouslySetInnerHTML={{ __html: item.textHtml }} /> : item.text}
+        </span>
+      );
+    }
     if (item.type === 'field') {
       const w = `${item.minWidthMm}mm`;
       const cls = item.boxed ? 'field-boxed' : item.underline ? 'field-underline' : '';
@@ -173,7 +223,7 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
       const invalid = !!errorKeys?.has(key);
       if (design) {
         return (
-          <span key={item.id} className="field-line-item">
+          <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
             {label}
             <span className="design-field" style={{ minWidth: w }}>
               {item.placeholder || '填写内容'}
@@ -185,7 +235,7 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
       const val = typeof values[key] === 'string' ? (values[key] as string) : '';
       if (mode === 'preview' || measureOnly) {
         return (
-          <span key={item.id} className="field-line-item">
+          <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
             {label}
             <span className={cls} style={{ display: 'inline-block', minWidth: w, minHeight: '1.2em' }}>
               {val || '\u00A0\u00A0\u00A0\u00A0'}
@@ -194,7 +244,7 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
         );
       }
       return (
-        <span key={item.id} className="field-line-item">
+        <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
           {label}
           <EditableValue
             value={val}
@@ -216,7 +266,7 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     const invalid = !!errorKeys?.has(key);
     if (design) {
       return (
-        <span key={item.id} className="field-line-item">
+        <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
           {label}
           <span className="choice-group">
             {item.options.map((o) => <span key={o} className="choice-opt"><span className="choice-box" />{o}</span>)}
@@ -227,7 +277,7 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
     }
     if (mode === 'preview' || measureOnly) {
       return (
-        <span key={item.id} className="field-line-item">
+        <span key={item.id} className="field-line-item" data-line-item-id={item.id}>
           {label}
           <span className="choice-group">
             {item.options.map((o) => (

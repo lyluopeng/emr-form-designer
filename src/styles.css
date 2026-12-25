@@ -114,6 +114,8 @@ button { cursor: pointer; }
 .grow-input:focus { background: rgba(37, 99, 235, 0.04); }
 .field-line { display: flex; flex-wrap: wrap; align-items: baseline; }
 .field-line-item { display: inline-flex; align-items: baseline; gap: 1mm; }
+.field-line-item [contenteditable]:focus { outline: none; background: rgba(37, 99, 235, 0.05); }
+.field-line-item [contenteditable]:empty::before { content: "文字"; color: #94a3b8; }
 .choice-group { display: inline-flex; gap: 3mm; align-items: baseline; }
 .choice-opt { display: inline-flex; align-items: center; gap: 1mm; cursor: pointer; }
 .choice-box { display: inline-block; width: 3mm; height: 3mm; border: 1px solid #000; vertical-align: middle; }

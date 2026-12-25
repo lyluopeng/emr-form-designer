@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Block, BlockType, collectRequired, createBlock,
-  findParentId, insertBlock, removeBlock, validateValues,
+  Block, BlockType, LineTextItem, collectRequired, createBlock,
+  findParentId, insertBlock, removeBlock, uid, validateValues,
 } from './model';
 import { StoreProvider, useStore } from './store';
 import { EditorActionsContext, EditorActions, applyInlineCommand } from './editorContext';
@@ -91,6 +91,21 @@ const AppInner: React.FC = () => {
       : (dropInfo && dropInfo.targetId === id ? dropInfo.position : computePosition(e));
     setDropInfo(null);
     if (newType) {
+      const target = id !== '__tail__' ? blocksById.get(id) : undefined;
+      if (newType === 'paragraph' && target?.type === 'fieldLine') {
+        // 拖入「文字 / 标题」时，在字段行内插入一个静态文字项
+        const itemEls = Array.from((e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-line-item-id]'));
+        let index = itemEls.length;
+        for (let i = 0; i < itemEls.length; i++) {
+          const rect = itemEls[i].getBoundingClientRect();
+          if (e.clientX < rect.left + rect.width / 2) { index = i; break; }
+        }
+        const textItem: LineTextItem = { id: uid('i'), type: 'text', text: '文字内容' };
+        dispatch({ type: 'PATCH_BLOCK', id, updater: (x) => x.type === 'fieldLine'
+          ? { ...x, items: [...x.items.slice(0, index), textItem, ...x.items.slice(index)] }
+          : x });
+        return;
+      }
       dispatch({ type: 'INSERT', targetId: id === '__tail__' ? null : id, position,
         block: createBlock(newType), parentId });
     } else if (moveId) {
