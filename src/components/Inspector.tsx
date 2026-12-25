@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Align, Block, BlockStyle, FONT_FAMILIES, FieldLineBlock, LineItem,
   PAPER_PRESETS, PaperConfig, PaperSize, SectionBlock, TableBlock, TableCell, TextareaBlock,
+  TextBlock, SelectBlock, RadioBlock, CheckboxBlock,
   uid,
 } from '../model';
 import { useStore } from '../store';
@@ -190,6 +191,9 @@ export const Inspector: React.FC = () => {
               </>
             )}
 
+            {block.type === 'text' && renderTextProps(block)}
+            {block.type === 'select' && renderSelectProps(block)}
+            {(block.type === 'radio' || block.type === 'checkbox') && renderChoiceProps(block)}
             {block.type === 'textarea' && renderTextareaProps(block)}
             {block.type === 'fieldLine' && renderFieldLineProps(block)}
             {block.type === 'table' && renderTableProps(block)}
@@ -200,13 +204,124 @@ export const Inspector: React.FC = () => {
     </aside>
   );
 
+  function renderTextProps(b: TextBlock) {
+    return (
+      <div style={{ marginTop: 10 }}>
+        <h4 className="panel-head">文本框设置</h4>
+        <div className="field-row"><label>标签</label>
+          <input type="text" value={b.label} onChange={(e) => patchBlock((x) =>
+            x.type === 'text' ? { ...x, label: e.target.value, labelHtml: undefined } : x)} />
+        </div>
+        <div className="field-row"><label>占位提示</label>
+          <input type="text" value={b.placeholder ?? ''} placeholder="请输入内容"
+            onChange={(e) => patchBlock((x) =>
+              x.type === 'text' ? { ...x, placeholder: e.target.value || undefined } : x)} />
+        </div>
+        <div className="field-row"><label>绑定字段</label>
+          <input type="text" value={b.binding ?? ''} placeholder="如 patient.name"
+            onChange={(e) => patchBlock((x) =>
+              x.type === 'text' ? { ...x, binding: e.target.value || undefined } : x)} />
+        </div>
+        <div className="field-row"><label>校验</label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, width: 'auto' }}>
+            <input type="checkbox" checked={!!b.required}
+              onChange={(e) => patchBlock((x) =>
+                x.type === 'text' ? { ...x, required: e.target.checked } : x)} />
+            <span>必填</span>
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  function renderSelectProps(b: SelectBlock) {
+    return (
+      <div style={{ marginTop: 10 }}>
+        <h4 className="panel-head">下拉框设置</h4>
+        <div className="field-row"><label>标签</label>
+          <input type="text" value={b.label} onChange={(e) => patchBlock((x) =>
+            x.type === 'select' ? { ...x, label: e.target.value, labelHtml: undefined } : x)} />
+        </div>
+        <div className="field-row"><label>选项</label>
+          <input type="text" value={b.options.join(',')} placeholder="用逗号分隔"
+            onChange={(e) => patchBlock((x) => x.type === 'select'
+              ? { ...x, options: e.target.value.split(/[,，]/).map((s) => s.trim()).filter(Boolean) } : x)} />
+        </div>
+        <div className="field-row"><label>占位提示</label>
+          <input type="text" value={b.placeholder ?? ''} placeholder="请选择"
+            onChange={(e) => patchBlock((x) =>
+              x.type === 'select' ? { ...x, placeholder: e.target.value || undefined } : x)} />
+        </div>
+        <div className="field-row"><label>绑定字段</label>
+          <input type="text" value={b.binding ?? ''} placeholder="如 patient.sex"
+            onChange={(e) => patchBlock((x) =>
+              x.type === 'select' ? { ...x, binding: e.target.value || undefined } : x)} />
+        </div>
+        <div className="field-row"><label>校验</label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, width: 'auto' }}>
+            <input type="checkbox" checked={!!b.required}
+              onChange={(e) => patchBlock((x) =>
+                x.type === 'select' ? { ...x, required: e.target.checked } : x)} />
+            <span>必填</span>
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  function renderChoiceProps(b: RadioBlock | CheckboxBlock) {
+    const type = b.type;
+    const patch = (fn: (x: RadioBlock | CheckboxBlock) => RadioBlock | CheckboxBlock) =>
+      patchBlock((x) => (x.type === type ? fn(x as RadioBlock | CheckboxBlock) : x));
+    return (
+      <div style={{ marginTop: 10 }}>
+        <h4 className="panel-head">{type === 'radio' ? '单选框设置' : '复选框设置'}</h4>
+        <div className="field-row"><label>标签</label>
+          <input type="text" value={b.label} onChange={(e) =>
+            patch((x) => ({ ...x, label: e.target.value, labelHtml: undefined }) as RadioBlock | CheckboxBlock)} />
+        </div>
+        <div className="field-row"><label>选项</label>
+          <input type="text" value={b.options.join(',')} placeholder="用逗号分隔"
+            onChange={(e) => patch((x) => ({
+              ...x,
+              options: e.target.value.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+            }) as RadioBlock | CheckboxBlock)} />
+        </div>
+        <div className="field-row"><label>布局</label>
+          <div className="btn-row">
+            <button className={`mini-btn ${b.inline !== false ? 'active' : ''}`}
+              onClick={() => patch((x) => ({ ...x, inline: true }) as RadioBlock | CheckboxBlock)}>横向</button>
+            <button className={`mini-btn ${b.inline === false ? 'active' : ''}`}
+              onClick={() => patch((x) => ({ ...x, inline: false }) as RadioBlock | CheckboxBlock)}>纵向</button>
+          </div>
+        </div>
+        <div className="field-row"><label>绑定字段</label>
+          <input type="text" value={b.binding ?? ''} placeholder="如 record.visitType"
+            onChange={(e) => patch((x) => ({
+              ...x, binding: e.target.value || undefined,
+            }) as RadioBlock | CheckboxBlock)} />
+        </div>
+        <div className="field-row"><label>校验</label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, width: 'auto' }}>
+            <input type="checkbox" checked={!!b.required}
+              onChange={(e) => patch((x) => ({ ...x, required: e.target.checked }) as RadioBlock | CheckboxBlock)} />
+            <span>必填</span>
+          </label>
+        </div>
+        <p className="inspector-empty">
+          {type === 'radio' ? '填写态点击选项为单选，再次点击可取消。' : '填写态可勾选多个选项。'}
+        </p>
+      </div>
+    );
+  }
+
   function renderTextareaProps(b: TextareaBlock) {
     return (
       <div style={{ marginTop: 10 }}>
         <h4 className="panel-head">填写区设置</h4>
         <div className="field-row"><label>标签</label>
           <input type="text" value={b.label} onChange={(e) => patchBlock((x) =>
-            x.type === 'textarea' ? { ...x, label: e.target.value } : x)} />
+            x.type === 'textarea' ? { ...x, label: e.target.value, labelHtml: undefined } : x)} />
         </div>
         <div className="field-row"><label>绑定字段</label>
           <input type="text" value={b.binding ?? ''} placeholder="如 record.chiefComplaint"
@@ -266,7 +381,8 @@ export const Inspector: React.FC = () => {
               <button className="mini-btn danger" onClick={() => removeItem(it.id)}>删除</button>
             </div>
             <div className="field-row"><label>标签</label>
-              <input type="text" value={it.label ?? ''} onChange={(e) => patchItem(it.id, { label: e.target.value })} />
+              <input type="text" value={it.label ?? ''}
+                onChange={(e) => patchItem(it.id, { label: e.target.value, labelHtml: undefined })} />
             </div>
             {it.type === 'text' && (
               <div className="field-row"><label>文字</label>
@@ -448,6 +564,7 @@ function findNested(blocks: Block[], id: string | null): Block | null {
 }
 
 export const blockTypeLabel = (t: Block['type']): string => ({
-  paragraph: '文字段落', fieldLine: '字段行', textarea: '多行填写区',
-  table: '表格', section: '分区框', pageBreak: '分页符',
+  heading: '标题', paragraph: '富文本段落', text: '文本框', textarea: '多行文本框',
+  select: '下拉框', radio: '单选框', checkbox: '复选框',
+  fieldLine: '字段行', table: '表格', section: '分区框', pageBreak: '分页符',
 }[t]);

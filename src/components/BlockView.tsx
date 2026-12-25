@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  Block, BlockStyle, EditorMode, FieldValues, LineItem, ParagraphBlock,
+  Block, BlockStyle, EditorMode, FieldValues, LineItem, HeadingBlock, ParagraphBlock,
   SectionBlock, TableBlock, TableCell, TextareaBlock, FieldLineBlock,
+  TextBlock, SelectBlock, RadioBlock, CheckboxBlock,
   defaultStyle,
 } from '../model';
 import { useEditorActions } from '../editorContext';
@@ -40,7 +41,12 @@ export interface BlockViewProps {
 }
 
 const LABEL: Record<Block['type'], string> = {
+  heading: '标题',
   paragraph: '富文本段落',
+  text: '文本框',
+  select: '下拉框',
+  radio: '单选框',
+  checkbox: '复选框',
   fieldLine: '字段行',
   textarea: '多行填写区',
   table: '表格',
@@ -134,13 +140,32 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
 
   function renderContent(): React.ReactNode {
     switch (block.type) {
+      case 'heading': return renderHeading(block);
       case 'paragraph': return renderParagraph(block);
+      case 'text': return renderTextBlock(block);
+      case 'select': return renderSelect(block);
+      case 'radio': return renderChoiceBlock(block, false);
+      case 'checkbox': return renderChoiceBlock(block, true);
       case 'fieldLine': return renderFieldLine(block);
       case 'textarea': return renderTextarea(block);
       case 'table': return renderTable(block);
       case 'section': return renderSection(block);
       case 'pageBreak': return <div className="page-break">— 分页符 —</div>;
     }
+  }
+
+  function renderHeading(b: HeadingBlock) {
+    return (
+      <EditableValue
+        as="div" value={b.html} html
+        editable={design && !measureOnly}
+        className="rt-content heading-content"
+        onFocus={actions.beginEdit}
+        onBlur={actions.endEdit}
+        onChange={(v) => actions.liveUpdateBlock(b.id, (x) =>
+          x.type === 'heading' ? { ...x, html: v } : x)}
+      />
+    );
   }
 
   function renderParagraph(b: ParagraphBlock) {
@@ -154,6 +179,176 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
         onChange={(v) => actions.liveUpdateBlock(b.id, (x) =>
           x.type === 'paragraph' ? { ...x, html: v } : x)}
       />
+    );
+  }
+
+  function renderFieldLabel(
+    b: TextBlock | SelectBlock | RadioBlock | CheckboxBlock,
+    label: string, labelHtml: string | undefined, required: boolean | undefined,
+  ) {
+    const req = required ? <em className="req">*</em> : null;
+    if (design && !measureOnly) {
+      return (
+        <>
+          <EditableValue
+            value={labelHtml ?? label}
+            html
+            onFocus={actions.beginEdit} onBlur={actions.endEdit}
+            onChange={(v) => actions.liveUpdateBlock(b.id, (x) => {
+              if (x.type === 'text' || x.type === 'select' || x.type === 'radio' || x.type === 'checkbox')
+                return { ...x, labelHtml: v };
+              return x;
+            })}
+          />
+          {req}
+        </>
+      );
+    }
+    return (
+      <span className="form-label">
+        {labelHtml ? <span dangerouslySetInnerHTML={{ __html: labelHtml }} /> : label}
+        {req}
+      </span>
+    );
+  }
+
+  function renderTextBlock(b: TextBlock) {
+    const key = b.binding || b.id;
+    const val = typeof values[key] === 'string' ? (values[key] as string) : '';
+    const invalid = !!errorKeys?.has(key);
+    const label = renderFieldLabel(b, b.label, b.labelHtml, b.required);
+    if (design) {
+      return (
+        <div className="form-row">
+          {label}
+          <span className="design-field form-input" style={{ flex: 1, minWidth: '40mm' }}>
+            {b.placeholder || '请输入内容'}
+            {!measureOnly && <span className="binding-tag">{b.binding || '未绑定'}</span>}
+          </span>
+        </div>
+      );
+    }
+    if (mode === 'preview' || measureOnly) {
+      return (
+        <div className="form-row">
+          {label}
+          <div className="form-input-preview" style={{ flex: 1 }}>{val || '\u00A0'}</div>
+        </div>
+      );
+    }
+    return (
+      <div className="form-row">
+        {label}
+        <EditableValue
+          as="div" value={val} onChange={(v) => props.onSetValue(key, v)}
+          editable={!measureOnly} invalid={invalid}
+          className="form-input grow-input"
+          placeholder={b.placeholder || '请输入内容'}
+          style={{ flex: 1, minWidth: '40mm' }}
+        />
+      </div>
+    );
+  }
+
+  function renderSelect(b: SelectBlock) {
+    const key = b.binding || b.id;
+    const val = typeof values[key] === 'string' ? (values[key] as string) : '';
+    const invalid = !!errorKeys?.has(key);
+    const label = renderFieldLabel(b, b.label, b.labelHtml, b.required);
+    if (design) {
+      return (
+        <div className="form-row">
+          {label}
+          <span className="design-field form-select-box" style={{ flex: 1, minWidth: '40mm' }}>
+            {b.placeholder || '请选择'}
+            <span className="select-caret">▾</span>
+            {!measureOnly && <span className="binding-tag">{b.binding || '未绑定'}</span>}
+          </span>
+        </div>
+      );
+    }
+    if (mode === 'preview' || measureOnly) {
+      return (
+        <div className="form-row">
+          {label}
+          <div className="form-input-preview" style={{ flex: 1 }}>{val || '\u00A0'}</div>
+        </div>
+      );
+    }
+    return (
+      <div className="form-row">
+        {label}
+        <select
+          className={`form-select-control ${invalid ? 'input-invalid' : ''}`}
+          value={val}
+          onChange={(e) => props.onSetValue(key, e.target.value)}
+        >
+          <option value="">{b.placeholder || '请选择'}</option>
+          {b.options.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      </div>
+    );
+  }
+
+  function renderChoiceBlock(b: RadioBlock | CheckboxBlock, multi: boolean) {
+    const key = b.binding || b.id;
+    const current = values[key];
+    const selectedOpts: string[] = Array.isArray(current)
+      ? current
+      : typeof current === 'string' && current ? [current] : [];
+    const invalid = !!errorKeys?.has(key);
+    const label = renderFieldLabel(b, b.label, b.labelHtml, b.required);
+    const groupCls = `choice-group ${b.inline === false ? 'vertical' : ''}`;
+    const boxCls = `choice-box ${multi ? 'square' : 'round'}`;
+    if (design) {
+      return (
+        <div className="form-row">
+          {label}
+          <span className={groupCls}>
+            {b.options.map((o) => (
+              <span key={o} className="choice-opt">
+                <span className={boxCls} />{o}
+              </span>
+            ))}
+          </span>
+          {!measureOnly && <span className="binding-tag">{b.binding || '未绑定'}</span>}
+        </div>
+      );
+    }
+    if (mode === 'preview' || measureOnly) {
+      return (
+        <div className="form-row">
+          {label}
+          <span className={groupCls}>
+            {b.options.map((o) => (
+              <span key={o} className="choice-opt">
+                <span className={`${boxCls} ${selectedOpts.includes(o) ? 'checked' : ''}`} />{o}
+              </span>
+            ))}
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className={`form-row ${invalid ? 'input-invalid' : ''}`}>
+        {label}
+        <span className={groupCls}>
+          {b.options.map((o) => (
+            <span key={o} className="choice-opt" style={{ cursor: 'pointer' }} onClick={() => {
+              if (multi) {
+                const next = selectedOpts.includes(o)
+                  ? selectedOpts.filter((x) => x !== o)
+                  : [...selectedOpts, o];
+                props.onSetValue(key, next);
+              } else {
+                props.onSetValue(key, selectedOpts.includes(o) ? '' : o);
+              }
+            }}>
+              <span className={`${boxCls} ${selectedOpts.includes(o) ? 'checked' : ''}`} />{o}
+            </span>
+          ))}
+        </span>
+      </div>
     );
   }
 
@@ -370,16 +565,22 @@ export const BlockView: React.FC<BlockViewProps> = (props) => {
   }
 
   function renderTextarea(b: TextareaBlock) {
-    const labelNode = <span>{b.label}{b.required ? <em className="req">*</em> : null}</span>;
+    const labelNode = (
+      <span>
+        {b.labelHtml ? <span dangerouslySetInnerHTML={{ __html: b.labelHtml }} /> : b.label}
+        {b.required ? <em className="req">*</em> : null}
+      </span>
+    );
     if (design) {
       return (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1mm' }}>
           {measureOnly ? labelNode : (
             <EditableValue
-              value={b.label}
+              value={b.labelHtml ?? b.label}
+              html
               onFocus={actions.beginEdit} onBlur={actions.endEdit}
               onChange={(v) => actions.liveUpdateBlock(b.id, (x) =>
-                x.type === 'textarea' ? { ...x, label: v } : x)}
+                x.type === 'textarea' ? { ...x, labelHtml: v } : x)}
               style={{ outline: 'none', whiteSpace: 'nowrap' }}
             />
           )}

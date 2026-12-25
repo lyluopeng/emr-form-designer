@@ -1,7 +1,18 @@
 export type PaperSize = 'A4' | 'A5' | 'B5' | 'Letter' | 'custom';
 export type Orientation = 'portrait' | 'landscape';
 export type Align = 'left' | 'center' | 'right' | 'justify';
-export type BlockType = 'paragraph' | 'fieldLine' | 'textarea' | 'table' | 'section' | 'pageBreak';
+export type BlockType =
+  | 'heading'
+  | 'paragraph'
+  | 'text'
+  | 'textarea'
+  | 'select'
+  | 'radio'
+  | 'checkbox'
+  | 'fieldLine'
+  | 'table'
+  | 'section'
+  | 'pageBreak';
 export type EditorMode = 'design' | 'fill' | 'preview';
 
 export interface PaperConfig {
@@ -62,9 +73,48 @@ export interface BaseBlock {
   id: string;
   style: BlockStyle;
 }
+export interface HeadingBlock extends BaseBlock {
+  type: 'heading';
+  html: string;
+}
 export interface ParagraphBlock extends BaseBlock {
   type: 'paragraph';
   html: string;
+}
+export interface TextBlock extends BaseBlock {
+  type: 'text';
+  label: string;
+  labelHtml?: string;
+  binding?: string;
+  placeholder?: string;
+  required?: boolean;
+}
+export interface SelectBlock extends BaseBlock {
+  type: 'select';
+  label: string;
+  labelHtml?: string;
+  binding?: string;
+  options: string[];
+  placeholder?: string;
+  required?: boolean;
+}
+export interface RadioBlock extends BaseBlock {
+  type: 'radio';
+  label: string;
+  labelHtml?: string;
+  binding?: string;
+  options: string[];
+  required?: boolean;
+  inline?: boolean;
+}
+export interface CheckboxBlock extends BaseBlock {
+  type: 'checkbox';
+  label: string;
+  labelHtml?: string;
+  binding?: string;
+  options: string[];
+  required?: boolean;
+  inline?: boolean;
 }
 export interface FieldLineBlock extends BaseBlock {
   type: 'fieldLine';
@@ -74,6 +124,7 @@ export interface FieldLineBlock extends BaseBlock {
 export interface TextareaBlock extends BaseBlock {
   type: 'textarea';
   label: string;
+  labelHtml?: string;
   binding?: string;
   placeholder?: string;
   minHeightMm: number;
@@ -108,9 +159,14 @@ export interface PageBreakBlock extends BaseBlock {
 }
 
 export type Block =
+  | HeadingBlock
   | ParagraphBlock
-  | FieldLineBlock
+  | TextBlock
   | TextareaBlock
+  | SelectBlock
+  | RadioBlock
+  | CheckboxBlock
+  | FieldLineBlock
   | TableBlock
   | SectionBlock
   | PageBreakBlock;
@@ -160,8 +216,38 @@ export const contentHeightMm = (paper: PaperConfig): number =>
 
 export function createBlock(type: BlockType): Block {
   switch (type) {
+    case 'heading':
+      return {
+        id: uid(), type, html: '标题',
+        style: defaultStyle({ fontFamily: '黑体', fontSize: 16, bold: true, spaceAfter: 3 }),
+      };
     case 'paragraph':
       return { id: uid(), type, html: '在此输入文字内容', style: defaultStyle() };
+    case 'text':
+      return {
+        id: uid(), type, label: '文本框：', placeholder: '请输入内容',
+        binding: `field_${Math.random().toString(36).slice(2, 6)}`,
+        style: defaultStyle(),
+      };
+    case 'select':
+      return {
+        id: uid(), type, label: '下拉框：', placeholder: '请选择',
+        options: ['选项一', '选项二', '选项三'],
+        binding: `field_${Math.random().toString(36).slice(2, 6)}`,
+        style: defaultStyle(),
+      };
+    case 'radio':
+      return {
+        id: uid(), type, label: '单选框：', options: ['选项一', '选项二'], inline: true,
+        binding: `field_${Math.random().toString(36).slice(2, 6)}`,
+        style: defaultStyle(),
+      };
+    case 'checkbox':
+      return {
+        id: uid(), type, label: '复选框：', options: ['选项一', '选项二'], inline: true,
+        binding: `field_${Math.random().toString(36).slice(2, 6)}`,
+        style: defaultStyle(),
+      };
     case 'fieldLine':
       return {
         id: uid(), type, gapMm: 3, style: defaultStyle(),
@@ -410,6 +496,9 @@ export function collectRequired(doc: TemplateDoc): RequiredField[] {
         }
       } else if (b.type === 'textarea' && b.required && (b.binding || b.label)) {
         out.push({ key: b.binding || b.id, label: b.label || '填写区', blockId: b.id });
+      } else if ((b.type === 'text' || b.type === 'select' || b.type === 'radio' || b.type === 'checkbox')
+        && b.required && (b.binding || b.label)) {
+        out.push({ key: b.binding || b.id, label: b.label || '填写项', blockId: b.id });
       } else if (b.type === 'table') {
         for (const r of b.rows) for (const c of r.cells) {
           if (c.required && c.binding) out.push({ key: c.binding, label: `表格单元格(${c.binding})`, blockId: b.id });
@@ -440,7 +529,10 @@ export function validateTemplate(input: unknown): { ok: true; doc: TemplateDoc }
   if (!paper.margins || typeof paper.margins !== 'object') return { ok: false, error: '缺少页边距配置' };
   if (!Array.isArray(o.blocks)) return { ok: false, error: 'blocks 必须是数组' };
 
-  const validTypes: BlockType[] = ['paragraph', 'fieldLine', 'textarea', 'table', 'section', 'pageBreak'];
+  const validTypes: BlockType[] = [
+    'heading', 'paragraph', 'text', 'textarea', 'select', 'radio', 'checkbox',
+    'fieldLine', 'table', 'section', 'pageBreak',
+  ];
   const checkBlocks = (list: unknown[]): string | null => {
     for (const b of list) {
       if (!b || typeof b !== 'object') return '存在无效块';
@@ -455,6 +547,8 @@ export function validateTemplate(input: unknown): { ok: true; doc: TemplateDoc }
       if (item.type === 'table' && (!Array.isArray(item.columns) || !Array.isArray(item.rows)))
         return '表格块缺少 columns 或 rows';
       if (item.type === 'fieldLine' && !Array.isArray(item.items)) return '字段行缺少 items';
+      if ((item.type === 'select' || item.type === 'radio' || item.type === 'checkbox')
+        && !Array.isArray(item.options)) return `${String(item.type)} 缺少 options`;
     }
     return null;
   };
